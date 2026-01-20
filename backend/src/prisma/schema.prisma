@@ -1,0 +1,122 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+enum WorkMode {
+  REMOTE
+  HYBRID
+  ONSITE
+}
+
+enum JobStatus {
+  NEW
+  AWAITING_APPROVAL
+  APPROVED
+  APPLIED
+  IGNORED
+}
+
+enum ApplicationStatus {
+  PENDING
+  APPLIED
+  SKIPPED
+  INTERVIEW
+  REJECTED
+  OFFER
+}
+
+model User {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  email     String   @unique
+  name      String?
+  avatarUrl String?
+  
+  googleId  String?  @unique
+  githubId  String?  @unique
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  preference Preference?
+  resumes    Resume[]
+  jobs       Job[]
+  applications Application[]
+}
+
+model Preference {
+  id                String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId            String   @unique @db.ObjectId
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  desiredRoles      String[]
+  preferredLocations String[]
+  workMode          WorkMode
+  salaryRange       String?
+  matchThreshold    Int      @default(70)
+  
+  emailNotifications Boolean @default(true)
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Resume {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId      String   @db.ObjectId
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  version     Int      @default(1)
+  isCurrent   Boolean  @default(false)
+  content     String   
+  filePath    String?
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Job {
+  id              String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId          String   @db.ObjectId
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  title           String
+  company         String
+  location        String?
+  description     String   
+  
+  status          JobStatus @default(NEW)
+  
+  matchScore      Int?
+  skillMatch      Int?
+  experienceMatch Int?
+  missingSkills   String?  
+  summary         String?  
+  whyMatch        String?  
+  
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  application     Application?
+}
+
+model Application {
+  id          String            @id @default(auto()) @map("_id") @db.ObjectId
+  userId      String            @db.ObjectId
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  jobId       String            @unique @db.ObjectId
+  job         Job               @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  
+  status      ApplicationStatus @default(PENDING)
+  
+  appliedAt   DateTime?
+  notes       String?           
+  
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+}
